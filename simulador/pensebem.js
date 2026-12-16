@@ -893,7 +893,7 @@ Prompt = {
             PB.activity = PB.previousActivity;
             return;
         }
-        if (b in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']) {
+        if (['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(b) != -1) {
             Som.lowBeep();
             Display.disableBlink();
             if (Prompt.initialDigit == 4 && Prompt.maxDigitSize == 2) {
