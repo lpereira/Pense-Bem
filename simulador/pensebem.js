@@ -672,15 +672,15 @@ Livro = {
         });
     },
     getAnswerForQuestion: function(bookCode, questionNumber) {
-        const [bookDigit1] = String(bookCode).padStart(3, "0").split("").map(Number);
+        const [bookDigit1, bookDigit2] = String(bookCode).padStart(3, "0").split("").map(Number);
+        const bookNumber = bookDigit1 * 10 + bookDigit2;
 
         const ANSWER_TABLE = [
           2, 3, 3, 1, 0, 0, 3, 2, 1, 3,
-          0, 1, 0, 0, 3, 2,
-          0, 0, 3, 2, 1, 1
+          0, 0, 0, 0, 0, 0,
+          0, 0, 3, 2, 1, 1,
         ];
         const CHOICES = "ABCD";
-        const TABLE_OFFSET = 2;
 
         const section = Math.min(5, Math.floor((questionNumber - 1) / 30) + 1);
         const counter = questionNumber % 100;
@@ -691,12 +691,12 @@ Livro = {
         const threshold = rawThreshold % 100;
 
         const multiplierSeed =
-          (counter > threshold && thresholdWrapped && counterWrapped)
+          (counter > threshold && (!thresholdWrapped || counterWrapped))
             ? section + 1
             : section;
 
         const oddMultiplier = 2 * multiplierSeed - 1;
-        const shiftedCounter = (counter + bookDigit1 + TABLE_OFFSET) % 100;
+        const shiftedCounter = (counter + bookNumber) % 100;
         const remainder = (oddMultiplier * shiftedCounter) % 100 % 16;
         const tableIndex = remainder < 10 ? remainder : remainder + 6;
 
