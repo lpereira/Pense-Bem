@@ -671,36 +671,12 @@ Livro = {
             PB.prompt();
         });
     },
-    getAnswerForQuestion: function(bookCode, questionNumber) {
-        const [bookDigit1, bookDigit2] = String(bookCode).padStart(3, "0").split("").map(Number);
-        const bookNumber = bookDigit1 * 10 + bookDigit2;
+    getAnswerForQuestion(bookCode, questionNumber) {
+      const section = Math.floor((questionNumber - 1) / 30) + 1;
+      const multiplier = 2 * (questionNumber > 30 * section - 15 ? section + 1 : section) - 1;
+      const remainder = (multiplier * ((questionNumber + Math.floor(bookCode / 10)) % 100)) % 100 % 16;
 
-        const ANSWER_TABLE = [
-          2, 3, 3, 1, 0, 0, 3, 2, 1, 3,
-          0, 0, 0, 0, 0, 0,
-          0, 0, 3, 2, 1, 1,
-        ];
-        const CHOICES = "ABCD";
-
-        const section = Math.min(5, Math.floor((questionNumber - 1) / 30) + 1);
-        const counter = questionNumber % 100;
-        const counterWrapped = questionNumber >= 100;
-
-        const rawThreshold = 15 + 30 * (section - 1);
-        const thresholdWrapped = rawThreshold >= 100;
-        const threshold = rawThreshold % 100;
-
-        const multiplierSeed =
-          (counter > threshold && (!thresholdWrapped || counterWrapped))
-            ? section + 1
-            : section;
-
-        const oddMultiplier = 2 * multiplierSeed - 1;
-        const shiftedCounter = (counter + bookNumber) % 100;
-        const remainder = (oddMultiplier * shiftedCounter) % 100 % 16;
-        const tableIndex = remainder < 10 ? remainder : remainder + 6;
-
-        return CHOICES[ANSWER_TABLE[tableIndex]];
+      return "CDDBAADCBDAADCBB"[remainder];
     },
     oneLoopIteration: function() {
         switch (Livro.state) {
@@ -723,7 +699,7 @@ Livro = {
                 return;
             }
 
-            Livro.bookCode = bookCode;
+            Livro.bookCode = parseInt(bookCode, 10);
             Livro.sectionNumber = sectionNumber;
             Livro.isReviewMode = sectionNumber == 6;
             if (!Livro.isReviewMode) {
