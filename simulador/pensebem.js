@@ -339,12 +339,18 @@ Aritmetica = {
         function isDivisionOrSubtractionAndResultIsLessThanOne() {
             return (Aritmetica.operation == '/' || Aritmetica.operation == '-') && Aritmetica.firstDigit < Aritmetica.secondDigit;
         }
+        function isAmbiguousOperatorEquation() {
+            // Reject 2 ? 2 = 4 (+ vs *) and 4 ? 2 = 2 (- vs /)
+            return !Aritmetica.showOperatorFlag && Aritmetica.secondDigit === 2 &&
+                   (Aritmetica.firstDigit === 2 || Aritmetica.answer === 2);
+        }
         function isForbiddenCombination() {
             return isDivisionByZero() ||
                    isSumOrSubtractionWithZero() ||
                    isDivisionOrMultiplicationWithOne() ||
                    isDivisionOrSubtractionAndResultIsLessThanOne() ||
-                   (Aritmetica.showResultFlag && isZeroDividedOrMultipliedBySomething());
+                   (Aritmetica.showResultFlag && isZeroDividedOrMultipliedBySomething()) ||
+                   isAmbiguousOperatorEquation();
         }
 
         if (Aritmetica.currentQuestion++ >= Aritmetica.numQuestions) {
@@ -360,7 +366,7 @@ Aritmetica = {
         Aritmetica.tries = 0;
 
         do {
-            Aritmetica.operation = Aritmetica.possibleOperations[~~ (Math.random() * (Aritmetica.possibleOperations.length - 1))];
+            Aritmetica.operation = Aritmetica.possibleOperations[~~ (Math.random() * Aritmetica.possibleOperations.length)];
             Aritmetica.firstDigit = ~~ (Math.random() * 99);
             Aritmetica.secondDigit = ~~ (Math.random() * 9);
         } while (isForbiddenCombination());
@@ -452,7 +458,7 @@ SigaMe = {
         });
     },
     addRandomNote: function() {
-        SigaMe.sequence.push(~~(Math.random() * 9));
+        SigaMe.sequence.push(~~(Math.random() * 10));
         SigaMe.playSequence();
     },
     oneLoopIteration: function() {},
@@ -482,7 +488,7 @@ SigaMe = {
                     PB.delay(4, function() {
                         if (SigaMe.sequence.length == 1) {
                             SigaMe.addRandomNote();
-                        } else if (SigaMe.sequence.length == 15) {
+                        } else if (SigaMe.sequence.length == 16) {
                             Som.playSong(Songs.Winner, SigaMe.reset);
                         } else if (SigaMe.guessIndex < SigaMe.sequence.length - 1) {
                             SigaMe.guessIndex++;
