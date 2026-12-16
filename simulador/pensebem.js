@@ -650,50 +650,36 @@ Livro = {
             PB.prompt();
         });
     },
-    getAnswersForCode: function(bookCode) {
-        const [bookDigit1, bookDigit2, sectionDigit] = String(bookCode)
-          .padStart(3, "0")
-          .split("")
-          .map(Number);
+    getAnswerForQuestion: function(bookCode, questionNumber) {
+        const [bookDigit1] = String(bookCode).padStart(3, "0").split("").map(Number);
 
         const ANSWER_TABLE = [
           2, 3, 3, 1, 0, 0, 3, 2, 1, 3,
           0, 1, 0, 0, 3, 2,
           0, 0, 3, 2, 1, 1
         ];
-
         const CHOICES = "ABCD";
-        const TOTAL_QUESTIONS = 30;
         const TABLE_OFFSET = 2;
 
-        const groupIndex = sectionDigit === 6 ? 1 : sectionDigit;
-        const baseStart = sectionDigit === 6 ? 4 : 0;
+        const section = Math.min(5, Math.floor((questionNumber - 1) / 30) + 1);
+        const counter = questionNumber % 100;
+        const counterWrapped = questionNumber >= 100;
 
-        const rawThreshold = 15 + 30 * Math.max(0, groupIndex - 1);
+        const rawThreshold = 15 + 30 * (section - 1);
         const thresholdWrapped = rawThreshold >= 100;
         const threshold = rawThreshold % 100;
 
-        const answers = [];
+        const multiplierSeed =
+          (counter > threshold && thresholdWrapped && counterWrapped)
+            ? section + 1
+            : section;
 
-        for (let q = 0; q < TOTAL_QUESTIONS; q++) {
-          const rawCounter = baseStart + (q + 1) + 30 * Math.max(0, groupIndex - 1);
-          const counterWrapped = rawCounter >= 100;
-          const counter = rawCounter % 100;
+        const oddMultiplier = 2 * multiplierSeed - 1;
+        const shiftedCounter = (counter + bookDigit1 + TABLE_OFFSET) % 100;
+        const remainder = (oddMultiplier * shiftedCounter) % 100 % 16;
+        const tableIndex = remainder < 10 ? remainder : remainder + 6;
 
-          const multiplierSeed =
-            counter > threshold && thresholdWrapped && counterWrapped
-              ? groupIndex + 1
-              : groupIndex;
-
-          const oddMultiplier = 2 * multiplierSeed - 1;
-          const shiftedCounter = (counter + bookDigit1 + TABLE_OFFSET) % 100;
-          const remainder = (oddMultiplier * shiftedCounter) % 100 % 16;
-          const tableIndex = remainder < 10 ? remainder : remainder + 6;
-
-          answers.push(CHOICES[ANSWER_TABLE[tableIndex]]);
-        }
-
-        return [bookDigit1 * 10 + bookDigit2, sectionDigit, answers];
+        return CHOICES[ANSWER_TABLE[tableIndex]];
     },
     oneLoopIteration: function() {
         switch (Livro.state) {
@@ -701,7 +687,11 @@ Livro = {
             if (!Prompt.done) return;
             // The prompt pads short input with blanks: they are leading zeros.
             const bookCode = Prompt.getInput().replace(/ /g, '0');
-            const [bookNumber, sectionNumber, answers] = Livro.getAnswersForCode(bookCode);
+            const [bookDigit1, bookDigit2, sectionNumber] = String(bookCode)
+              .padStart(3, "0")
+              .split("")
+              .map(Number);
+            const bookNumber = bookDigit1 * 10 + bookDigit2;
 
             if (bookNumber < 1 || sectionNumber < 1 || sectionNumber > 6) {
                 Display.clear();
@@ -709,7 +699,7 @@ Livro = {
                 return;
             }
 
-            Livro.bookNumber = bookNumber;
+            Livro.bookCode = bookCode;
             Livro.sectionNumber = sectionNumber;
             Livro.isReviewMode = sectionNumber == 6;
             if (!Livro.isReviewMode) {
@@ -721,7 +711,6 @@ Livro = {
             }
             Livro.answeredQuestions = 0;
             Livro.points = 90;
-            Livro.validAnswers = answers;
 
             Livro.state = Livro.StateQuestioning;
 
@@ -785,7 +774,7 @@ Livro = {
         Livro.displayQuestionPrompt();
     },
     getCorrectAnswer: function() {
-       return Livro.validAnswers[(Livro.currentQuestion - 1) % 30];
+        return Livro.getAnswerForQuestion(Livro.bookCode, Livro.currentQuestion);
     },
     buttonPress: function(b) {
         switch (Livro.state) {
