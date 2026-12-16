@@ -876,7 +876,19 @@ Welcome = {
         const newActivity = Welcome.ButtonToActivityTable[b];
         if (newActivity)
             PB.setActivity(newActivity);
-        else
+        else if (['1', '2', '3', '4', '5', '6', '7', '8', '9'].indexOf(b) !== -1) {
+            var note = {
+                '1': 'c', '2': 'd', '3': 'e',
+                '4': 'f', '5': 'g', '6': 'a',
+                '7': 'b', '8': 'C', '9': 'D'
+            }[b];
+            Display.clear();
+            Display.setDigit(7, b);
+            Som.playNote(note, function() {
+                Display.clear();
+                Display.blinkSpecialDigit('*');
+            });
+        } else
             Som.lowBeep();
     }
 };
