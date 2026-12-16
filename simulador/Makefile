@@ -1,4 +1,4 @@
-all: pensebem-min.js pensebem-min.svg index.html
+all: pensebem.js pensebem-min.svg index.html
 
 pensebem-min.svg: pensebem.svg pensebem-realistic.svg deindent.py scour/scour.py Makefile
 	python2 scour/scour.py -i pensebem-realistic.svg -o pensebem-min-tmp.svg --create-groups --enable-comment-stripping --remove-metadata --no-renderer-workaround --strip-xml-prolog
@@ -14,12 +14,11 @@ index.html: pensebem-min.svg index.html.in Makefile
 	rm -f last-update.inc
 	cp index.html html-output
 
-pensebem-min.js: pensebem.js Makefile
-	java -jar closure/compiler.jar --accept_const_keyword --compilation_level ADVANCED_OPTIMIZATIONS < pensebem.js > pensebem-min.js
-	cp pensebem-min.js html-output
+pensebem.js: Makefile
+	cp pensebem.js html-output
 
 clean:
-	rm -rf pensebem-min.svg html-output/index.html html-output/pensebem-min.js index.html pensebem-min.js
+	rm -rf pensebem-min.svg html-output/index.html html-output/pensebem.js index.html
 
 
 
