@@ -1,206 +1,222 @@
-pulseAudioBug = navigator.userAgent.indexOf('Linux') > 0;
-
 if (typeof Float32Array !== "function")
     Float32Array = Array;
 
-Songs = {
-    Welcome: 'egage',
-    GameSelected: 'CgC',
-    Correct: 'gCC',
-    Wrong: 'ec',
-    Fail: 'egec',
-    Winner: 'gggeCCC',
-    HighBeep: 'C',
-    LowBeep: 'c'
+var Songs = {
+  Welcome: 'egage',
+  GameSelected: 'egage',
+  Correct: 'gCC',
+  Wrong: 'ecp',
+  Fail: 'egecp',
+  ScoreTier0: 'ceedc',
+  ScoreTier1: 'cegge',
+  ScoreTier2: 'efggC',
+  Winner: 'gggeCCC',
+  HighBeep: ['high'],
+  LowBeep: 'c',
+  ErrorBeep: ['error']
 };
 
-Som = {
-    SampleRate: 8192,
-    TickInterval: 20,
-    currentNote: 0,
-    isPlayingSong: false,
-    lowBeep: function() {
-        Som.playNote(Songs.LowBeep);
-    },
-    highBeep: function() {
-        Som.playNote(Songs.HighBeep);
-    },
-    songFinishedCallback: function() {},
-    toneFinishedPlaying: function() {
-        if (!Som.isPlayingSong) return;
+var Som = {
+  // Configurable Z8 external oscillator frequency in Hz
+  // Common values: 4_000_000 (4.00 MHz ceramic resonator) or 3_579_545 (3.58 MHz NTSC)
+  xtalHz: 3000000,
 
-        if (Som.currentNote >= Som.playQueue.length) {
-            Som.currentNote = 0;
-            Som.isPlayingSong = false;
-            if (Som.shouldClearQueue)
-                Som.playQueue = [];
-            Som.songFinishedCallback();
-            Som.songFinishedCallback = function() {};
-            PB.enableKeyboard();
-        } else {
-            Som.playNote(Som.playQueue[Som.currentNote]);
-            Som.notePlayCallback(Som.playQueue[Som.currentNote], Som.currentNote >= Som.playQueue.length - 1);
-            Som.currentNote++;
-        }
-    },
-    playSoundQueue: function(shouldClearQueue, notePlayCallback) {
-        Som.isPlayingSong = true;
-        Som.shouldClearQueue = shouldClearQueue || false;
-        Som.notePlayCallback = notePlayCallback || function() {};
-        PB.disableKeyboard();
-        Som.toneFinishedPlaying();
-    },
-    playSong: function(song, callback) {
-        Som.songFinishedCallback = callback || function() {};
-        Som.playQueue = song;
-        Som.playSoundQueue(true);
-    },
-    encodeBase64: function(str) {
-        var out, i, len;
-        var c1, c2, c3;
-        const Base64EncodeChars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+  audioCtx: null,
+  currentNote: 0,
+  isPlayingSong: false,
+  shouldClearQueue: false,
+  playQueue: [],
+  activeTimer: null,
+  activeOscillator: null,
 
-        len = str.length;
-        i = 0;
-        out = '';
-        while (i < len) {
-            c1 = str.charCodeAt(i++) & 0xff;
-            if (i == len) {
-                out += Base64EncodeChars[c1 >> 2];
-                out += Base64EncodeChars[(c1 & 0x3) << 4];
-                out += '==';
-                break;
-            }
-            c2 = str.charCodeAt(i++);
-            if (i == len) {
-                out += Base64EncodeChars[c1 >> 2];
-                out += Base64EncodeChars[((c1 & 0x3) << 4) | ((c2 & 0xF0) >> 4)];
-                out += Base64EncodeChars[(c2 & 0xF) << 2];
-                out += '=';
-                break;
-            }
-            c3 = str.charCodeAt(i++);
-            out += Base64EncodeChars[c1 >> 2];
-            out += Base64EncodeChars[((c1 & 0x3) << 4) | ((c2 & 0xF0) >> 4)];
-            out += Base64EncodeChars[((c2 & 0xF) << 2) | ((c3 & 0xC0) >> 6)];
-            out += Base64EncodeChars[c3 & 0x3F];
-        }
-        return out;
-    },
-    encode8BitAudio: function(data) {
-        var n = data.length;
+  songFinishedCallback: function () {},
+  notePlayCallback: function () {},
 
-        // 8-bit mono WAVE header template
-        var header = 'RIFF<##>WAVEfmt \x10\x00\x00\x00\x01\x00\x01\x00<##><##>\x01\x00\x08\x00data<##>';
+  RomNoteParams: {
+    'c': { p: 0xEF, n: 0x4F, a440: 261.63 }, // D4 (or C4 in A440 bugfix)
+    'd': { p: 0xD3, n: 0x4F, a440: 293.66 }, // E4
+    'e': { p: 0xBC, n: 0x55, a440: 329.63 }, // F#4
+    'f': { p: 0xB0, n: 0x5F, a440: 349.23 }, // G4
+    'g': { p: 0x9D, n: 0x6A, a440: 392.00 }, // A4
+    'a': { p: 0x8B, n: 0x75, a440: 440.00 }, // B4
+    'b': { p: 0x7A, n: 0x80, a440: 493.88 }, // C#5
+    'C': { p: 0x74, n: 0x8A, a440: 523.25 }, // D5
+    'D': { p: 0x66, n: 0x90, a440: 587.33 }, // E5
+    'high': { p: 0x5A, n: 0x30, a440: 1046.50 }, // short beep
+    'error': { p: 0x85, n: 0x8F, a440: 740.00 } // invalid key beep
+  },
 
-        // Helper to insert a 32-bit little endian int.
-        function insertLong(value) {
-            var bytes = '';
-            for (var i = 0; i < 4; ++i) {
-                bytes += String.fromCharCode(value & 255);
-                value = Math.floor(value / 256);
-            }
-            header = header.replace('<##>', bytes);
-        }
+  // Optional acoustic modeling of a ~25mm piezo disc inside an ABS plastic housing
+  piezoFilter: true,
+  outputNode: null,
 
-        insertLong(36 + n); // chunk size
-        insertLong(Som.SampleRate); // sample rate
-        insertLong(Som.SampleRate); // byte rate
-        insertLong(n); // subchunk2 size
-        // Output sound data
-        for (var i = 0; i < n; ++i) {
-            header += String.fromCharCode(data[i] * 255);
-        }
+  ensureAudioContext: function () {
+    if (!Som.audioCtx) {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      Som.audioCtx = new AudioCtx();
 
-        return 'data:audio/wav;base64,' + Som.encodeBase64(header);
-    },
-    newTone: function(f) {
-        var audio = new Audio();
-        const numberOfSamples = Math.ceil(Som.SampleRate * Som.TickInterval / 100);
-        const dt = 1 / Som.SampleRate;
-        var samples = new Float32Array(numberOfSamples);
-        for (var i = 0; i < numberOfSamples; ++i) {
-            const x = f * (i * dt);
-            const y = x - Math.floor(x);
-            const envelope = Math.min(1, 5 * (1 - i / numberOfSamples));
-            //square wave
-            samples[i] = envelope * !!(y >= 0.5);
-            //sawtooth wave
-            //samples.push(envelope * y);
-            //sine wawe
-            //samples.push(envelope * (Math.sin(2*3.1415*x)/2.0 + 0.5));
-        }
+      if (Som.piezoFilter) {
+        // 1. High-pass roll-off: tiny piezo discs don't move air below ~380 Hz
+        var highPass = Som.audioCtx.createBiquadFilter();
+        highPass.type = 'highpass';
+        highPass.frequency.value = 380;
+        highPass.Q.value = 0.7;
 
-        audio.setAttribute('src', Som.encode8BitAudio(samples));
+        // 2. Peaking resonance: mechanical self-resonance of a ~25mm piezo element (~2.6 kHz)
+        var resonance = Som.audioCtx.createBiquadFilter();
+        resonance.type = 'peaking';
+        resonance.frequency.value = 2600;
+        resonance.Q.value = 3.2;
+        resonance.gain.value = 9.0; // +9 dB "chirp" boost around 2.6 kHz
 
-        if (!pulseAudioBug) {
-            audio.addEventListener('ended', function() {
-                Som.toneFinishedPlaying();
-            }, false);
-        }
+        // 3. Low-pass damping: ABS plastic grille softens harsh upper square-wave edges
+        var lowPass = Som.audioCtx.createBiquadFilter();
+        lowPass.type = 'lowpass';
+        lowPass.frequency.value = 6500;
+        lowPass.Q.value = 0.8;
 
-        audio.autoplay = false;
-        return function() {
-            audio.load();
-            audio.play();
-            if (pulseAudioBug) {
-                window.setTimeout(Som.toneFinishedPlaying, 300);
-            }
-        };
-    },
-    NoteToToneTable: null,
-    playNote: function(n) {
-        //real note frequency values:
-        const FreqC4 = 261.63;
-        const FreqD4 = 293.66;
-        const FreqE4 = 329.63;
-        const FreqF4 = 349.23;
-        const FreqF4Sharp = 369.994;
-        const FreqG4 = 392.00;
-        const FreqA4 = 440.00;
-        const FreqB4 = 493.88;
-        const FreqC5 = 523.25;
-        const FreqC5Sharp = 554.365;
-        const FreqD5 = 587.33;
-        const FreqE5 = 659.255;
+        highPass.connect(resonance);
+        resonance.connect(lowPass);
+        lowPass.connect(Som.audioCtx.destination);
 
-        if (!Som.NoteToToneTable) {
-            if (!PB.bugfix) {
-                Som.NoteToToneTable = {
-                    'c': Som.newTone(FreqD4),
-                    'd': Som.newTone(FreqE4),
-                    'e': Som.newTone(FreqF4Sharp),
-                    'f': Som.newTone(FreqG4),
-                    'g': Som.newTone(FreqA4),
-                    'a': Som.newTone(FreqB4),
-                    'b': Som.newTone(FreqC5Sharp),
-                    'C': Som.newTone(FreqD5),
-                    'D': Som.newTone(FreqE5),
-                    'p': function() {
-                        PB.delay(3, Som.toneFinishedPlaying);
-                    }
-                };
-            } else {
-                Som.NoteToToneTable = {
-                    'c': Som.newTone(FreqC4),
-                    'd': Som.newTone(FreqD4),
-                    'e': Som.newTone(FreqE4),
-                    'f': Som.newTone(FreqF4),
-                    'g': Som.newTone(FreqG4),
-                    'a': Som.newTone(FreqA4),
-                    'b': Som.newTone(FreqB4),
-                    'C': Som.newTone(FreqC5),
-                    'D': Som.newTone(FreqD5),
-                    'p': function() {
-                        PB.delay(3, Som.toneFinishedPlaying);
-                    }
-                };
-            }
-        }
-        var tone = Som.NoteToToneTable[n];
-        if (tone)
-            tone();
+        Som.outputNode = highPass;
+      } else {
+        Som.outputNode = Som.audioCtx.destination;
+      }
     }
+
+    if (Som.audioCtx.state === 'suspended') {
+      Som.audioCtx.resume();
+    }
+    return Som.audioCtx;
+  },
+
+  getToneSpec: function (noteKey) {
+    var spec = Som.RomNoteParams[noteKey];
+    if (!spec) return null;
+
+    var internalClockHz = Som.xtalHz / 2;
+    var periodCycles = 20 * spec.p + 28;
+    var z8Freq = internalClockHz / periodCycles;
+    var durationSec = spec.n / z8Freq;
+
+    var freq = (typeof PB !== 'undefined' && PB.bugfix) ? spec.a440 : z8Freq;
+    return { freq: freq, durationSec: durationSec };
+  },
+
+  lowBeep: function () {
+    Som.playNote(Songs.LowBeep);
+  },
+
+  highBeep: function () {
+    Som.playNote(Songs.HighBeep);
+  },
+
+  toneFinishedPlaying: function () {
+    if (!Som.isPlayingSong) return;
+
+    if (Som.currentNote >= Som.playQueue.length) {
+      Som.currentNote = 0;
+      Som.isPlayingSong = false;
+      if (Som.shouldClearQueue) {
+        Som.playQueue = [];
+      }
+      var done = Som.songFinishedCallback;
+      Som.songFinishedCallback = function () {};
+      done();
+      if (typeof PB !== 'undefined' && PB.enableKeyboard) {
+        PB.enableKeyboard();
+      }
+    } else {
+      var note = Som.playQueue[Som.currentNote];
+      var isLast = Som.currentNote >= Som.playQueue.length - 1;
+      Som.currentNote++;
+      Som.playNote(note, Som.toneFinishedPlaying);
+      Som.notePlayCallback(note, isLast);
+    }
+  },
+
+  playSoundQueue: function (shouldClearQueue, notePlayCallback) {
+    Som.stop();
+    Som.isPlayingSong = true;
+    Som.currentNote = 0;
+    Som.shouldClearQueue = shouldClearQueue || false;
+    Som.notePlayCallback = notePlayCallback || function () {};
+    if (typeof PB !== 'undefined' && PB.disableKeyboard) {
+      PB.disableKeyboard();
+    }
+    Som.toneFinishedPlaying();
+  },
+
+  playSong: function (song, callback) {
+    Som.songFinishedCallback = callback || function () {};
+    Som.playQueue = Array.isArray(song) ? song.slice() : String(song).split('');
+    Som.playSoundQueue(true);
+  },
+
+  stop: function () {
+    if (Som.activeTimer) {
+      clearTimeout(Som.activeTimer);
+      Som.activeTimer = null;
+    }
+    if (Som.activeOscillator) {
+      try {
+        Som.activeOscillator.stop();
+        Som.activeOscillator.disconnect();
+      } catch (e) {}
+      Som.activeOscillator = null;
+    }
+  },
+
+  playNote: function (n, onEnded) {
+    if (Array.isArray(n)) {
+      n = n[0];
+    }
+
+    // Handle pause/rest ('p')
+    if (n === 'p') {
+      var pauseMs = ((0x70 * (20 * 0x8B + 28)) / (Som.xtalHz / 2)) * 1000;
+      Som.activeTimer = setTimeout(function () {
+        Som.activeTimer = null;
+        if (onEnded) onEnded();
+      }, pauseMs);
+      return;
+    }
+
+    var tone = Som.getToneSpec(n);
+    if (!tone) {
+      if (onEnded) onEnded();
+      return;
+    }
+
+    var ctx = Som.ensureAudioContext();
+    var now = ctx.currentTime;
+
+    var osc = ctx.createOscillator();
+    var gain = ctx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(tone.freq, now);
+
+    // Gentle piezo click-prevention envelope (matches your original decay curve)
+    gain.gain.setValueAtTime(0.18, now);
+    gain.gain.setValueAtTime(0.18, now + tone.durationSec * 0.8);
+    gain.gain.linearRampToValueAtTime(0.0001, now + tone.durationSec);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    Som.activeOscillator = osc;
+    osc.start(now);
+    osc.stop(now + tone.durationSec);
+
+    osc.onended = function () {
+      if (Som.activeOscillator === osc) {
+        Som.activeOscillator = null;
+      }
+      if (onEnded) onEnded();
+    };
+  }
 };
 
 //------------------------------------------------------------------------------
