@@ -14,6 +14,7 @@ index.html: pensebem-min.svg index.html.in Makefile
 	rm -f last-update.inc
 	cp index.html html-output
 
+.PHONY: pensebem.js
 pensebem.js: Makefile
 	cp pensebem.js html-output
 
