@@ -952,8 +952,7 @@ Display = {
         '_': 4
     },
     setSegmentById: function(id, state) {
-        var s = document.getElementById(id);
-        s.setAttribute('visibility', state ? 'hidden' : 'visible');
+        document.getElementById(id).style.visibility = state ? 'hidden' : 'visible';
     },
     setSegment: function(i, seg, state) {
         Display.setSegmentById('d' + i + '_' + seg, state);
@@ -969,22 +968,22 @@ Display = {
         Display.disableBlink();
     },
     restoreFromStoredContents: function() {
-        if (!Display.onPhase) return;
+        if (Display.onPhase) return;
         for (var d = 0; d < 7; d++)
             if (Display.blinkTable & (1 << d))
                 Display.setDigit(d + 1, Display.contents[d], true);
         if (Display.blinkTable & 1 << 7) Display.setSpecialDigit(Display.contents[7], true);
         if (Display.blinkTable & 1 << 8) Display.setSpecialDigit2(Display.contents[8], true);
-        Display.onPhase = false;
+        Display.onPhase = true;
     },
     hideBlinkingSegments: function() {
-        if (Display.onPhase) return;
+        if (!Display.onPhase) return;
         for (var d = 0; d < 7; d++)
             if (Display.blinkTable & (1 << d))
                 Display.setDigit(d + 1, ' ', true);
         if (Display.blinkTable & 1 << 7) Display.setSpecialDigit(' ', true);
         if (Display.blinkTable & 1 << 8) Display.setSpecialDigit2(' ', true);
-        Display.onPhase = true;
+        Display.onPhase = false;
     },
     blinkTimerCallback: function() {
         if (PB.ticks % 10 < 3) {
@@ -1057,8 +1056,8 @@ Display = {
         } else {
             Display.setDigit(d, n % 10);
             if (n < 100) {
-                if (n = ~~(n / 10) % 10)
-                    Display.setDigit(d - 1, n);
+                var tens = ~~(n / 10) % 10;
+                Display.setDigit(d - 1, tens ? tens : ' ');
             } else {
                 Display.setDigit(d - 1, ~~ (n / 10) % 10);
                 Display.setDigit(d - 2, ~~ (n / 100) % 10);
@@ -1102,7 +1101,7 @@ PB = {
         PB.turnOnReminderTimer = setTimeout(PB.showReminder, 3000);
     },
     showReminder: function() {
-        document.getElementById('ligue-me-tip').setAttribute('display', 'true');
+        document.getElementById('ligue-me-tip').style.display = 'inline';
         PB.turnOnReminderTimer = clearTimeout(PB.turnOnReminderTimer);
     },
     resetDefaultVariables: function() {
@@ -1133,7 +1132,7 @@ PB = {
     setActivity: function(m, keepScreenContents) {
         if (PB.turnOnReminderTimer)
             PB.turnOnReminderTimer = clearTimeout(PB.turnOnReminderTimer);
-        document.getElementById('ligue-me-tip').setAttribute('display', 'none');
+        document.getElementById('ligue-me-tip').style.display = 'none';
         if (!keepScreenContents)
             Display.clear();
         PB.resetDefaultVariables();
