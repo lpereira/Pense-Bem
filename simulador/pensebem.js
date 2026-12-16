@@ -1276,10 +1276,17 @@ PB = {
                     }
                     window.removeEventListener('pointerup', cancelLigaHold);
                     window.removeEventListener('pointercancel', cancelLigaHold);
+                    window.removeEventListener('touchend', cancelLigaHold);
+                    window.removeEventListener('touchcancel', cancelLigaHold);
+                    window.removeEventListener('mouseup', cancelLigaHold);
                     window.removeEventListener('keyup', cancelLigaHold);
                 };
+
                 window.addEventListener('pointerup', cancelLigaHold);
                 window.addEventListener('pointercancel', cancelLigaHold);
+                window.addEventListener('touchend', cancelLigaHold);
+                window.addEventListener('touchcancel', cancelLigaHold);
+                window.addEventListener('mouseup', cancelLigaHold);
                 window.addEventListener('keyup', cancelLigaHold);
             }
             return;
