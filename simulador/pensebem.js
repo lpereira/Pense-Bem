@@ -894,6 +894,63 @@ Welcome = {
 };
 
 //------------------------------------------------------------------------------
+Diagnostico = {
+    KeyScanCodes: {
+        'A': 1, 'B': 2, 'C': 3, 'D': 4,
+        'ENTER': 5, 'LIVRO': 6, 'DESL': 7, 'LIGA': 8,
+        '+': 9, '-': 10, '*': 11, '/': 12,
+        'PAUSE': 13, '0': 13, '1': 14, '2': 15, '3': 16,
+        '4': 17, '5': 18, '6': 19, '7': 20, '8': 21, '9': 22,
+        'ADIÇÃO': 23, 'SUBTRAÇÃO': 24, 'MULTIPLICAÇÃO': 25,
+        'DIVISÃO': 26, 'ARITMÉTICA': 27, 'OPERAÇÃO': 28,
+        'SIGA-ME': 29, 'MEMÓRIA-TONS': 30, 'NÚMERO-DO-MEIO': 31,
+        'ADIVINHE-O-NÚMERO': 32
+    },
+    reset: function() {
+        Display.clear();
+        Diagnostico.interactive = false;
+        PB.disableKeyboard();
+
+        // Phase 1: Full LED segment burn-in check (all 7 digits + starburst + '=')
+        Display.setDisplay('8888888');
+        Display.setSpecialDigit('#');
+        Display.setSpecialDigit2('=');
+
+        var glyphs = ['+', '-', 'x', '%', '*', '#', '~', ' ', ' '];
+        var notes = ['c', 'd', 'e', 'f', 'g', 'a', 'b', 'C', 'D'];
+        var step = 0;
+
+        function nextSweepStep() {
+            if (step >= notes.length) {
+                Display.clear();
+                Display.setSpecialDigit('*');
+                Display.setSpecialDigit2('-');
+                Diagnostico.interactive = true;
+                PB.enableKeyboard();
+                return;
+            }
+            Display.setDisplay(String(step + 1).repeat(7));
+            Display.setSpecialDigit(glyphs[step]);
+            Som.playNote(notes[step], function() {
+                step++;
+                PB.delay(1, nextSweepStep);
+            });
+        }
+
+        PB.delay(6, nextSweepStep);
+    },
+    oneLoopIteration: function() {},
+    buttonPress: function(b) {
+        if (!Diagnostico.interactive) return;
+        var code = Diagnostico.KeyScanCodes[b] || 99;
+        Display.clear();
+        Display.setSpecialDigit('#');
+        Display.showNumberAtDigit(code, 7);
+        Som.lowBeep();
+    }
+};
+
+//------------------------------------------------------------------------------
 Standby = {
     reset: function() {
         Display.clear();
@@ -1145,6 +1202,7 @@ PB = {
     ticks: 0,
     delayTable: {},
     keyboardEnabled: true,
+    ligaHoldTimer: null,
     init: function() {
         PB.setActivity(Standby);
         PB.reset();
@@ -1197,10 +1255,33 @@ PB = {
         PB.previousActivity = PB.activity;
         PB.setActivity(Prompt, true);
     },
-    buttonPress: function(b) {
+    buttonPress: function(b, shiftKey) {
         switch (b) {
         case 'LIGA':
-            PB.setActivity(Welcome);
+            var isShift = shiftKey || (window.event && window.event.shiftKey);
+            if (isShift) {
+                PB.setActivity(Diagnostico);
+                return;
+            }
+            if (!PB.ligaHoldTimer) {
+                PB.setActivity(Welcome);
+                PB.ligaHoldTimer = setTimeout(function() {
+                    PB.ligaHoldTimer = null;
+                    PB.setActivity(Diagnostico);
+                }, 2000);
+                var cancelLigaHold = function() {
+                    if (PB.ligaHoldTimer) {
+                        clearTimeout(PB.ligaHoldTimer);
+                        PB.ligaHoldTimer = null;
+                    }
+                    window.removeEventListener('pointerup', cancelLigaHold);
+                    window.removeEventListener('pointercancel', cancelLigaHold);
+                    window.removeEventListener('keyup', cancelLigaHold);
+                };
+                window.addEventListener('pointerup', cancelLigaHold);
+                window.addEventListener('pointercancel', cancelLigaHold);
+                window.addEventListener('keyup', cancelLigaHold);
+            }
             return;
         case 'DESL':
             PB.setActivity(Standby);
@@ -1287,7 +1368,7 @@ document.onkeydown = function(event) {
         '/': '/'
     }[event.key];
     if (keyCode) {
-        PB.buttonPress(keyCode);
+        PB.buttonPress(keyCode, event.shiftKey);
         event.preventDefault();
     }
 };
