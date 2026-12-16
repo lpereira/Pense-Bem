@@ -18,7 +18,6 @@ var Songs = {
 
 var Som = {
   // Configurable Z8 external oscillator frequency in Hz
-  // Common values: 4_000_000 (4.00 MHz ceramic resonator) or 3_579_545 (3.58 MHz NTSC)
   xtalHz: 3000000,
 
   audioCtx: null,
@@ -682,7 +681,6 @@ Livro = {
         switch (Livro.state) {
         case Livro.StateChoosingBook:
             if (!Prompt.done) return;
-            // The prompt pads short input with blanks: they are leading zeros.
             const bookCode = Prompt.getInput().replace(/ /g, '0');
             const [bookDigit1, bookDigit2, sectionNumber] = String(bookCode)
               .padStart(3, "0")
@@ -787,8 +785,6 @@ Livro = {
             case 'B':
             case 'C':
             case 'D':
-                // A song re-enables the keyboard when it ends, before the next
-                // question shows up: ignore answers until it is on screen.
                 if (Livro.answering || PB.ticks < Livro.questionShownAt) return;
                 Livro.answering = true;
                 PB.disableKeyboard();
@@ -887,7 +883,6 @@ Diagnostico = {
         Diagnostico.interactive = false;
         PB.disableKeyboard();
 
-        // Phase 1: Full LED segment burn-in check (all 7 digits + starburst + '=')
         Display.setDisplay('8888888');
         Display.setSpecialDigit('#');
         Display.setSpecialDigit2('=');
@@ -995,7 +990,6 @@ Prompt = {
             }
             Prompt.redrawPrompt();
         } else {
-            //blink and HighBeep
             Som.highBeep();
         }
     }
@@ -1032,7 +1026,7 @@ Display = {
         '8': 127,
         '9': 119,
         '_': 4,
-        'E': 93,
+        'E': 124,
         'L': 28
     },
     setSegmentById: function(id, state) {
@@ -1245,6 +1239,7 @@ PB = {
                     PB.ligaHoldTimer = null;
                     PB.setActivity(Diagnostico);
                 }, 2000);
+
                 var cancelLigaHold = function() {
                     if (PB.ligaHoldTimer) {
                         clearTimeout(PB.ligaHoldTimer);
