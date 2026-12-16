@@ -204,7 +204,7 @@ var Som = {
     gain.gain.linearRampToValueAtTime(0.0001, now + tone.durationSec);
 
     osc.connect(gain);
-    gain.connect(ctx.destination);
+    gain.connect(Som.outputNode);
 
     Som.activeOscillator = osc;
     osc.start(now);
@@ -230,7 +230,7 @@ Aritmetica = {
         Som.playSong(Songs.GameSelected, Aritmetica.newGame);
     },
     newGame: function() {
-        Aritmetica.points = 0;
+        Aritmetica.points = 90;
         Aritmetica.currentQuestion = 0;
         Aritmetica.advanceQuestion();
     },
@@ -258,6 +258,7 @@ Aritmetica = {
         Aritmetica.tries++;
         if (Aritmetica.tries >= 3) {
             Display.clear();
+            Aritmetica.points = Math.max(0, Aritmetica.points - PB.penaltyByNumberOfTries(Aritmetica.tries, 10));
             Som.playSong(Songs.Fail, Aritmetica.flashResultsAndAdvanceQuestion);
         } else {
             Display.clear();
@@ -272,7 +273,7 @@ Aritmetica = {
     correct: function() {
         Display.clear();
         Som.playSong(Songs.Correct, function() {
-            Aritmetica.points += PB.pointsByNumberOfTries(Aritmetica.tries);
+            Aritmetica.points = Math.max(0, Aritmetica.points - PB.penaltyByNumberOfTries(Aritmetica.tries, 10));
             Aritmetica.flashResultsAndAdvanceQuestion(10);
         });
     },
@@ -350,7 +351,7 @@ Aritmetica = {
             PB.delay(10, function() {
                 Display.showNumberAtDigit(Aritmetica.points, 7);
                 Display.blinkAll();
-                Som.playSong(Songs.Winner, function() {
+                Som.playSong(PB.songByScore(Aritmetica.points), function() {
                     PB.delay(30, Aritmetica.newGame);
                 });
             });
@@ -532,7 +533,7 @@ MemoriaTons = {
             return;
         }
         var note = {
-            '0': 'p', '1': 'c', '2': 'd',
+            'PAUSE': 'p', '0': 'p', '1': 'c', '2': 'd',
             '3': 'e', '4': 'f', '5': 'g',
             '6': 'a', '7': 'b', '8': 'C',
             '9': 'D'
@@ -713,7 +714,7 @@ Livro = {
                 Livro.chooseRandomQuestion();
             }
             Livro.answeredQuestions = 0;
-            Livro.points = 0;
+            Livro.points = 90;
             Livro.validAnswers = answers;
 
             Livro.state = Livro.StateQuestioning;
@@ -752,7 +753,7 @@ Livro = {
     },
     advanceQuestion: function() {
         if (Livro.answeredQuestions > 0) {
-            Livro.points += PB.pointsByNumberOfTries(Livro.tries);
+            Livro.points = Math.max(0, Livro.points - PB.penaltyByNumberOfTries(Livro.tries, 30));
         }
         Livro.tries = 0;
         if (Livro.isReviewMode) {
@@ -766,7 +767,7 @@ Livro = {
             Display.showNumberAtDigit(Livro.points, 7);
             Display.blinkAll();
             PB.disableKeyboard();
-            Som.playSong(Songs.Winner, function() {
+            Som.playSong(PB.songByScore(Livro.points), function() {
                 PB.delay(30, function() {
                     Livro.state = Livro.StateChoosingBook;
                     PB.enableKeyboard();
@@ -1186,16 +1187,17 @@ PB = {
     disableKeyboard: function() {
         PB.keyboardEnabled = false;
     },
-    pointsByNumberOfTries: function(t) {
-        switch (t) {
-        case 0:
-            return 10;
-        case 1:
-            return 6;
-        case 2:
-            return 4;
+    penaltyByNumberOfTries: function(tries, totalQuestions) {
+        if (totalQuestions === 30) {
+            return Math.min(tries, 3);
         }
-        return 0;
+        return tries >= 3 ? 10 : tries * 3;
+    },
+    songByScore: function(score) {
+        if (score >= 75) return Songs.Winner;
+        if (score >= 50) return Songs.ScoreTier2;
+        if (score >= 25) return Songs.ScoreTier1;
+        return Songs.ScoreTier0;
     }
 };
 
