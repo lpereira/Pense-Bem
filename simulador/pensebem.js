@@ -355,7 +355,7 @@ Aritmetica = {
 
         if (Aritmetica.currentQuestion++ >= Aritmetica.numQuestions) {
             PB.delay(10, function() {
-                Display.showNumberAtDigit(Aritmetica.points, 7);
+                PB.showFinalScore(Aritmetica.points);
                 Display.blinkAll();
                 Som.playSong(PB.songByScore(Aritmetica.points), function() {
                     PB.delay(30, Aritmetica.newGame);
@@ -647,6 +647,7 @@ Livro = {
     reset: function() {
         Som.playSong(Songs.GameSelected, function() {
             Livro.state = Livro.StateChoosingBook;
+            Display.setDigit(1, 'L');
             PB.prompt();
         });
     },
@@ -695,7 +696,10 @@ Livro = {
 
             if (bookNumber < 1 || sectionNumber < 1 || sectionNumber > 6) {
                 Display.clear();
-                Som.playSong(Songs.Wrong, PB.prompt);
+                Som.playSong(Songs.Wrong, function() {
+                    Display.setDigit(1, 'L');
+                    PB.prompt();
+                });
                 return;
             }
 
@@ -759,13 +763,14 @@ Livro = {
 
         if (Livro.answeredQuestions >= 30) {
             Display.clear();
-            Display.showNumberAtDigit(Livro.points, 7);
+            PB.showFinalScore(Livro.points);
             Display.blinkAll();
             PB.disableKeyboard();
             Som.playSong(PB.songByScore(Livro.points), function() {
                 PB.delay(30, function() {
                     Livro.state = Livro.StateChoosingBook;
                     PB.enableKeyboard();
+                    Display.setDigit(1, 'L');
                     PB.prompt();
                 });
             });
@@ -961,7 +966,9 @@ Display = {
         '7': 35,
         '8': 127,
         '9': 119,
-        '_': 4
+        '_': 4,
+        'E': 93,
+        'L': 28
     },
     setSegmentById: function(id, state) {
         document.getElementById(id).style.visibility = state ? 'hidden' : 'visible';
@@ -1187,6 +1194,12 @@ PB = {
             return Math.min(tries, 3);
         }
         return tries >= 3 ? 10 : tries * 3;
+    },
+    showFinalScore: function(score) {
+        if (score <= 0) {
+            Display.setDigit(5, 'E');
+        }
+        Display.showNumberAtDigit(score, 7);
     },
     songByScore: function(score) {
         if (score >= 75) return Songs.Winner;
