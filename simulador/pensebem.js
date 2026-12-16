@@ -561,25 +561,42 @@ MemoriaTons = {
 //------------------------------------------------------------------------------
 AdivinheONumero = {
     isMiddleNumber: false,
-    maxTries: 10,
+    maxTries: Infinity,
     reset: function(isMiddleNumber) {
         Display.clear();
-        AdivinheONumero.points = 0;
+        AdivinheONumero.points = 90;
+        AdivinheONumero.currentQuestion = 0;
         AdivinheONumero.isMiddleNumber = isMiddleNumber || false;
-        AdivinheONumero.maxTries = isMiddleNumber ? 3 : 10;
+        AdivinheONumero.maxTries = isMiddleNumber ? 3 : Infinity;
         Som.playSong(Songs.GameSelected, AdivinheONumero.advanceQuestion);
     },
     advanceQuestion: function() {
         Display.clear();
 
+        if (AdivinheONumero.currentQuestion++ >= 10) {
+            PB.showFinalScore(AdivinheONumero.points);
+            Display.blinkAll();
+            Som.playSong(PB.songByScore(AdivinheONumero.points), function() {
+                PB.delay(30, function() {
+                    AdivinheONumero.reset(AdivinheONumero.isMiddleNumber);
+                });
+            });
+            return;
+        }
+
         if (AdivinheONumero.isMiddleNumber) {
             AdivinheONumero.firstDigit = Math.round(Math.random() * 50);
             AdivinheONumero.secondDigit = AdivinheONumero.firstDigit + Math.round(Math.random() * 47) + 2;
             AdivinheONumero.answer = Math.round((AdivinheONumero.firstDigit + AdivinheONumero.secondDigit) / 2);
+            AdivinheONumero.tries = 0;
+            Display.showNumberAtDigit(AdivinheONumero.firstDigit, 2);
+            Display.showNumberAtDigit(AdivinheONumero.secondDigit, 6);
+            PB.prompt(4, 2, '*');
+            return;
         } else {
             AdivinheONumero.firstDigit = 0;
             AdivinheONumero.secondDigit = 99;
-            AdivinheONumero.answer = AdivinheONumero.firstDigit + Math.round(Math.random() * (AdivinheONumero.secondDigit - AdivinheONumero.firstDigit));
+            AdivinheONumero.answer = ~~(Math.random() * 100);
         }
 
         AdivinheONumero.tries = 0;
@@ -603,7 +620,7 @@ AdivinheONumero = {
     },
     oneLoopIteration: function() {
         if (!Prompt.done) return;
-        var guess = Prompt.getInput();
+        var guess = parseInt(Prompt.getInput(), 10);
         if (guess != AdivinheONumero.answer) {
             if (!AdivinheONumero.isMiddleNumber) {
                 if (guess < AdivinheONumero.answer) AdivinheONumero.firstDigit = guess;
@@ -614,6 +631,7 @@ AdivinheONumero = {
             }
 
             AdivinheONumero.tries++;
+            if (!AdivinheONumero.isMiddleNumber) AdivinheONumero.points = Math.max(0, AdivinheONumero.points - 4);
             if (AdivinheONumero.tries < AdivinheONumero.maxTries) {
                 Som.playSong(Songs.Wrong, function() {
                     PB.prompt(4, 2, '*');
@@ -623,7 +641,9 @@ AdivinheONumero = {
             AdivinheONumero.showAnswer(Songs.Fail);
         } else {
             AdivinheONumero.showAnswer(Songs.Correct);
-            AdivinheONumero.points += PB.pointsByNumberOfTries(AdivinheONumero.tries);
+            if (AdivinheONumero.isMiddleNumber) {
+                AdivinheONumero.points = Math.max(0, AdivinheONumero.points - PB.penaltyByNumberOfTries(AdivinheONumero.tries, 10));
+            }
         }
     },
     buttonPress: function() {}
