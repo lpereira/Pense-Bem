@@ -627,52 +627,50 @@ Livro = {
             PB.prompt();
         });
     },
-    // Answer keys of the 99 books (150 questions each) as strings of 'A'..'D',
-    // ported from calcanswer.py, which matches every answer in SAMPLES. Book 1
-    // is pattern1; each next book is the previous one rotated by one question,
-    // plus six digits of pattern2 as offsets (mod 4).
-    preCalc: function() {
-        const pattern1 = ('dbaadcbdaadcbbc' +
-                          'bdddbdababdacac' +
-                          'cbdababdacaccbd' +
-                          'bbcdcdddacaabca' +
-                          'abadbbbcdcdddac' +
-                          'cbadbadbbddccba' +
-                          'dbadbbdcccbadba' +
-                          'bbdabbdabdabccd' +
-                          'dccddaacdbbddbb' +
-                          'cdcbbbdabdddcdc').split('');
-        const pattern2 = ('22221202301023123110332032313302' +
-                          '03022121320233203323333220221221' +
-                          '30303330010113102300312222030031' +
-                          '22201303322312111332102302332023' +
-                          '12033033201101201022100330112212' +
-                          '31101032132131211313212111330313' +
-                          '23120203032010023131303302312120' +
-                          '03233301131332001130130102322321' +
-                          '00101020113320201200223033300200' +
-                          '20332303233320232301303322112030' +
-                          '33000131223323032222211303211222' +
-                          '01022012130321201023122111120300' +
-                          '31213021320123211301301322230130' +
-                          '22030130333312012220221103001133' +
-                          '10031131131230212010110223103300' +
-                          '32322123132020333001212020032303' +
-                          '10302221221023033011310303012012' +
-                          '12012031321213323020123321303210' +
-                          '013020120331').split('');
-        const a = 'a'.charCodeAt(0);
-        for (var b = 0; b < 99; b++) {
-            if (b > 0) {
-                const first = pattern1[0];
-                for (var q = 0; q < 150; q++) {
-                    const v = (q % 30 == 14 || q == 149) ? parseInt(pattern2.shift(), 10) : 0;
-                    const prev = q == 149 ? first : pattern1[q + 1];
-                    pattern1[q] = String.fromCharCode(a + (prev.charCodeAt(0) - a + v) % 4);
-                }
-            }
-            Livro.answers.push(pattern1.join('').toUpperCase());
+    getAnswersForCode: function(bookCode) {
+        const [bookDigit1, bookDigit2, sectionDigit] = String(bookCode)
+          .padStart(3, "0")
+          .split("")
+          .map(Number);
+
+        const ANSWER_TABLE = [
+          2, 3, 3, 1, 0, 0, 3, 2, 1, 3,
+          0, 1, 0, 0, 3, 2,
+          0, 0, 3, 2, 1, 1
+        ];
+
+        const CHOICES = "ABCD";
+        const TOTAL_QUESTIONS = 30;
+        const TABLE_OFFSET = 2;
+
+        const groupIndex = sectionDigit === 6 ? 1 : sectionDigit;
+        const baseStart = sectionDigit === 6 ? 4 : 0;
+
+        const rawThreshold = 15 + 30 * Math.max(0, groupIndex - 1);
+        const thresholdWrapped = rawThreshold >= 100;
+        const threshold = rawThreshold % 100;
+
+        const answers = [];
+
+        for (let q = 0; q < TOTAL_QUESTIONS; q++) {
+          const rawCounter = baseStart + (q + 1) + 30 * Math.max(0, groupIndex - 1);
+          const counterWrapped = rawCounter >= 100;
+          const counter = rawCounter % 100;
+
+          const multiplierSeed =
+            counter > threshold && thresholdWrapped && counterWrapped
+              ? groupIndex + 1
+              : groupIndex;
+
+          const oddMultiplier = 2 * multiplierSeed - 1;
+          const shiftedCounter = (counter + bookDigit1 + TABLE_OFFSET) % 100;
+          const remainder = (oddMultiplier * shiftedCounter) % 100 % 16;
+          const tableIndex = remainder < 10 ? remainder : remainder + 6;
+
+          answers.push(CHOICES[ANSWER_TABLE[tableIndex]]);
         }
+
+        return [bookDigit1 * 10 + bookDigit2, sectionDigit, answers];
     },
     oneLoopIteration: function() {
         switch (Livro.state) {
@@ -680,8 +678,7 @@ Livro = {
             if (!Prompt.done) return;
             // The prompt pads short input with blanks: they are leading zeros.
             const bookCode = Prompt.getInput().replace(/ /g, '0');
-            const bookNumber = parseInt(bookCode.substring(0, 2));
-            const sectionNumber = parseInt(bookCode.substring(2));
+            const [bookNumber, sectionNumber, answers] = Livro.getAnswersForCode(bookCode);
 
             if (bookNumber < 1 || sectionNumber < 1 || sectionNumber > 6) {
                 Display.clear();
@@ -701,6 +698,7 @@ Livro = {
             }
             Livro.answeredQuestions = 0;
             Livro.points = 0;
+            Livro.validAnswers = answers;
 
             Livro.state = Livro.StateQuestioning;
 
@@ -764,7 +762,7 @@ Livro = {
         Livro.displayQuestionPrompt();
     },
     getCorrectAnswer: function() {
-        return Livro.answers[Livro.bookNumber - 1][Livro.currentQuestion - 1];
+       return Livro.validAnswers[(Livro.currentQuestion - 1) % 30];
     },
     buttonPress: function(b) {
         switch (Livro.state) {
@@ -782,7 +780,7 @@ Livro = {
                 Livro.answering = true;
                 PB.disableKeyboard();
 
-                if (Livro.getCorrectAnswer(b) == b) {
+                if (Livro.getCorrectAnswer() == b) {
                     ++Livro.answeredQuestions;
                     Livro.showCorrectAnswer(true);
                     Som.playSong(Songs.Correct, function() {
@@ -814,7 +812,6 @@ Livro = {
         }
     }
 };
-Livro.preCalc();
 
 //------------------------------------------------------------------------------
 Welcome = {
