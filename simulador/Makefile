@@ -10,7 +10,7 @@ pensebem-min.svg: pensebem.svg pensebem-realistic.svg deindent.py scour/scour.py
 
 index.html: pensebem-min.svg index.html.in Makefile
 	echo "`git log -1|grep '^Date:'|cut -d: -f2-`" > last-update.inc
-	cpp index.html.in | grep -v '^#' | grep -v '^$$' > index.html
+	cpp -std=c89 -fno-extended-identifiers index.html.in | grep -v '^#' | grep -v '^$$' > index.html
 	rm -f last-update.inc
 	cp index.html html-output
 
