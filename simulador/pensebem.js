@@ -17,7 +17,6 @@ var Songs = {
 };
 
 var Som = {
-  // Configurable Z8 external oscillator frequency in Hz
   xtalHz: 3000000,
 
   audioCtx: null,
@@ -55,20 +54,17 @@ var Som = {
       Som.audioCtx = new AudioCtx();
 
       if (Som.piezoFilter) {
-        // 1. High-pass roll-off: tiny piezo discs don't move air below ~380 Hz
         var highPass = Som.audioCtx.createBiquadFilter();
         highPass.type = 'highpass';
         highPass.frequency.value = 380;
         highPass.Q.value = 0.7;
 
-        // 2. Peaking resonance: mechanical self-resonance of a ~25mm piezo element (~2.6 kHz)
         var resonance = Som.audioCtx.createBiquadFilter();
         resonance.type = 'peaking';
         resonance.frequency.value = 2600;
         resonance.Q.value = 3.2;
         resonance.gain.value = 9.0; // +9 dB "chirp" boost around 2.6 kHz
 
-        // 3. Low-pass damping: ABS plastic grille softens harsh upper square-wave edges
         var lowPass = Som.audioCtx.createBiquadFilter();
         lowPass.type = 'lowpass';
         lowPass.frequency.value = 6500;
@@ -172,7 +168,6 @@ var Som = {
       n = n[0];
     }
 
-    // Handle pause/rest ('p')
     if (n === 'p') {
       var pauseMs = ((0x70 * (20 * 0x8B + 28)) / (Som.xtalHz / 2)) * 1000;
       Som.activeTimer = setTimeout(function () {
@@ -197,7 +192,6 @@ var Som = {
     osc.type = 'square';
     osc.frequency.setValueAtTime(tone.freq, now);
 
-    // Gentle piezo click-prevention envelope (matches your original decay curve)
     gain.gain.setValueAtTime(0.18, now);
     gain.gain.setValueAtTime(0.18, now + tone.durationSec * 0.8);
     gain.gain.linearRampToValueAtTime(0.0001, now + tone.durationSec);
