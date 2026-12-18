@@ -3779,10 +3779,10 @@
        inkscape:connector-curvature="0"
        sodipodi:nodetypes="ccccccc" />
     <g
-       style="display:inline"
+       style="display:inline;touch-action:none"
        id="g2634"
        transform="translate(5.670595,-30.989072)"
-       onmousedown="PB.buttonPress(&quot;LIGA&quot;)">
+       onpointerdown="if (event.isPrimary) { event.preventDefault(); PB.buttonPress(&quot;LIGA&quot;, event.shiftKey); }">
       <rect
          style="fill:#008000;fill-opacity:1;stroke:#000000;stroke-width:0;stroke-linecap:butt;stroke-linejoin:round;stroke-miterlimit:4;stroke-opacity:1;stroke-dasharray:none;stroke-dashoffset:0"
          id="rect2628"

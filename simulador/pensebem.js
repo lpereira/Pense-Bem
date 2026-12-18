@@ -1167,6 +1167,7 @@ PB = {
     delayTable: {},
     keyboardEnabled: true,
     ligaHoldTimer: null,
+    ligaReleaseCleanup: null,
     init: function() {
         PB.setActivity(Standby);
         PB.reset();
@@ -1202,7 +1203,18 @@ PB = {
 
         if (PB.activity) PB.activity.oneLoopIteration();
     },
+    clearLigaHold: function() {
+        if (PB.ligaHoldTimer) {
+            clearTimeout(PB.ligaHoldTimer);
+            PB.ligaHoldTimer = null;
+        }
+        if (PB.ligaReleaseCleanup) {
+            PB.ligaReleaseCleanup();
+            PB.ligaReleaseCleanup = null;
+        }
+    },
     setActivity: function(m, keepScreenContents) {
+        PB.clearLigaHold();
         if (PB.turnOnReminderTimer)
             PB.turnOnReminderTimer = clearTimeout(PB.turnOnReminderTimer);
         document.getElementById('ligue-me-tip').style.display = 'none';
@@ -1222,38 +1234,37 @@ PB = {
     buttonPress: function(b, shiftKey) {
         switch (b) {
         case 'LIGA':
-            var isShift = shiftKey || (window.event && window.event.shiftKey);
+            var ev = window.event;
+            var isShift = shiftKey || (ev && ev.shiftKey);
             if (isShift) {
                 PB.setActivity(Diagnostico);
                 return;
             }
-            if (!PB.ligaHoldTimer) {
-                PB.setActivity(Welcome);
-                PB.ligaHoldTimer = setTimeout(function() {
-                    PB.ligaHoldTimer = null;
-                    PB.setActivity(Diagnostico);
-                }, 2000);
-
-                var cancelLigaHold = function() {
-                    if (PB.ligaHoldTimer) {
-                        clearTimeout(PB.ligaHoldTimer);
-                        PB.ligaHoldTimer = null;
-                    }
-                    window.removeEventListener('pointerup', cancelLigaHold);
-                    window.removeEventListener('pointercancel', cancelLigaHold);
-                    window.removeEventListener('touchend', cancelLigaHold);
-                    window.removeEventListener('touchcancel', cancelLigaHold);
-                    window.removeEventListener('mouseup', cancelLigaHold);
-                    window.removeEventListener('keyup', cancelLigaHold);
-                };
-
-                window.addEventListener('pointerup', cancelLigaHold);
-                window.addEventListener('pointercancel', cancelLigaHold);
-                window.addEventListener('touchend', cancelLigaHold);
-                window.addEventListener('touchcancel', cancelLigaHold);
-                window.addEventListener('mouseup', cancelLigaHold);
-                window.addEventListener('keyup', cancelLigaHold);
+            if (ev && ev.repeat) {
+                return;
             }
+
+            PB.setActivity(Welcome);
+
+            if (!ev || ev.type === 'click') {
+                return;
+            }
+
+            PB.ligaHoldTimer = setTimeout(function() {
+                PB.clearLigaHold();
+                PB.setActivity(Diagnostico);
+            }, 2000);
+
+            var events = ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup', 'keyup', 'contextmenu'];
+            events.forEach(function(type) {
+                window.addEventListener(type, PB.clearLigaHold, { passive: true });
+            });
+
+            PB.ligaReleaseCleanup = function() {
+                events.forEach(function(type) {
+                    window.removeEventListener(type, PB.clearLigaHold);
+                });
+            };
             return;
         case 'DESL':
             PB.setActivity(Standby);
