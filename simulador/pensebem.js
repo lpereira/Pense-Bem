@@ -3,7 +3,7 @@ if (typeof Float32Array !== "function")
 
 var Songs = {
   Welcome: 'egage',
-  GameSelected: 'egage',
+  GameSelected: 'CgC',
   Correct: 'gCC',
   Wrong: 'ecp',
   Fail: 'egecp',
